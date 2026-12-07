@@ -30,5 +30,31 @@ public class Verification {
         Combinaison b = Combinaison.tirer(new Random(12));
         System.out.println(a.getCode().equals(b.getCode()) + " / "
                 + Combinaison.estValide(a.getCode()));
+
+        // Test 5 : jalon 2, tableau de régression
+        System.out.println("--- Jalon 2 ---");
+        tester("RBRV", "RBRV");
+        tester("RBRV", "JJOO");
+        tester("RBRV", "RRRR");
+        tester("RBRV", "BRRR");
+        tester("RBRV", "BRVR");
+        tester("RBVJ", "BBOO");
+        tester("RRBB", "BBRR");
+        tester("RRRR", "RBBB");
+        tester("RBVJ", "RBVM");
+        tester("RBVJ", "OBOO");
+
+        // Test 6 : enchaîner les appels
+        tester("RBRV", "BRRR");
+        tester("RBRV", "JJOO");
+        tester("RBRV", "BRRR");
+    }
+
+    // Évalue un cas et affiche le résultat.
+    private static void tester(String secret, String proposition) {
+        Resultat r = Evaluateur.evaluer(new Combinaison(secret),
+                                        new Combinaison(proposition));
+        System.out.println(secret + " / " + proposition + " -> "
+                + r.getBienPlaces() + " BP, " + r.getMalPlaces() + " MP");
     }
 }
