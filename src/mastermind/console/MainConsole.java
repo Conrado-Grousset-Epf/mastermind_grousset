@@ -1,41 +1,72 @@
 package mastermind.console;
 
-import java.util.ArrayList;
+import java.util.Random;
+import java.util.Scanner;
 import mastermind.modele.Combinaison;
 import mastermind.modele.Essai;
-import mastermind.modele.Evaluateur;
-import mastermind.modele.Resultat;
+import mastermind.modele.Partie;
 
 public class MainConsole {
 
     public static void main(String[] args) {
-        // --- Démonstration du jalon 3 (sera remplacée au jalon 5) ---
-        Combinaison secret = new Combinaison("RBRV");
-        String[] codes = {"JJOO", "RRRR", "BRRR"};
-
-        // Liste qui grandit à chaque essai (taille non fixée à l'avance).
-        ArrayList<Essai> essais = new ArrayList<>();
-
-        for (int i = 0; i < codes.length; i++) {
-            Combinaison proposition = new Combinaison(codes[i]);
-            Resultat resultat = Evaluateur.evaluer(secret, proposition);
-            essais.add(new Essai(proposition, resultat));
+        // 1. Choisir le secret AVANT la boucle
+        Combinaison secret;
+        if (args.length > 0 && args[0].equals("--demo")) {
+            secret = new Combinaison("RBRV");          // secret fixe pour les tests
+            System.out.println("Mode démonstration : secret fixé.");
+        } else {
+            secret = Combinaison.tirer(new Random());   // vrai jeu : secret aléatoire
         }
 
-        // Relire la deuxième ligne : indice 1 (la liste commence à 0).
-        Essai deuxieme = essais.get(1);
-        System.out.println("Ligne 2 : " + deuxieme.getProposition().getCode()
-                + " / " + deuxieme.getResultat().getBienPlaces()
-                + " / " + deuxieme.getResultat().getMalPlaces());
-        System.out.println();
+        // Une seule partie et un seul Scanner pour tout le programme
+        Partie partie = new Partie(secret);
+        Scanner clavier = new Scanner(System.in);
 
-        // Afficher les 10 lignes du plateau.
+        while (true) {
+            // 2. Afficher le plateau AU DÉBUT de chaque tour
+            afficherPlateau(partie);
+            System.out.println("Essais utilisés : " + partie.getNombreEssais()
+                    + " / " + Partie.MAX_ESSAIS
+                    + "     Secret : " + partie.getSecretRevele());
+
+            // 3. Fin de partie : message, secret, sortie de la boucle
+            if (partie.estTerminee()) {
+                if (partie.getEtat().equals("gagnee")) {
+                    System.out.println("Gagné en " + partie.getNombreEssais() + " essai(s) !");
+                } else {
+                    System.out.println("Perdu : plus d'essais disponibles.");
+                }
+                System.out.println("Le secret était : " + partie.getSecretRevele());
+                break;
+            }
+
+            // 4. Demander une proposition
+            System.out.println("Couleurs : R B V J O M");
+            System.out.print("Votre proposition (4 couleurs) : ");
+            if (!clavier.hasNextLine()) {               // entrée fermée
+                System.out.println();
+                System.out.println("Entrée fermée, fin du programme.");
+                break;
+            }
+            String saisie = clavier.nextLine();
+
+            // 5. Transmettre au modèle, qui décide
+            if (!partie.proposer(saisie)) {
+                System.out.println("Entrez quatre couleurs parmi R, B, V, J, O, M");
+            }
+        }
+        clavier.close();
+    }
+
+    // Affiche l'en-tête et les 10 lignes du plateau.
+    public static void afficherPlateau(Partie partie) {
+        System.out.println();
         System.out.println("Essai   Proposition   BP  MP");
-        for (int i = 0; i < 10; i++) {
-            if (i < essais.size()) {
-                afficherLigne(i + 1, essais.get(i));   // ligne jouée
+        for (int i = 0; i < Partie.MAX_ESSAIS; i++) {
+            if (i < partie.getNombreEssais()) {
+                afficherLigne(i + 1, partie.getEssai(i));   // ligne jouée
             } else {
-                afficherLigne(i + 1, null);            // ligne encore libre
+                afficherLigne(i + 1, null);                 // ligne libre
             }
         }
     }
