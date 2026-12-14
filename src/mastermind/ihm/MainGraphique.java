@@ -1,10 +1,12 @@
 package mastermind.ihm;
 
+import javax.swing.SwingUtilities;
+
 public class MainGraphique {
 
     public static void main(String[] args) {
-        // Swing exige que la fenêtre soit créée sur son fil d'affichage.
-        javax.swing.SwingUtilities.invokeLater(
-                () -> new FenetreJeu().setVisible(true));
+        // Même convention que la console : --demo fixe le secret à RBRV.
+        boolean demo = args.length > 0 && args[0].equals("--demo");
+        SwingUtilities.invokeLater(() -> new FenetreJeu(demo).setVisible(true));
     }
 }

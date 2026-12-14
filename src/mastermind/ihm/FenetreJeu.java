@@ -4,6 +4,15 @@
  */
 package mastermind.ihm;
 
+import java.awt.GridLayout;
+import java.util.Random;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+import mastermind.modele.Combinaison;
+import mastermind.modele.Partie;
+
 /**
  *
  * @author Conrado
@@ -15,8 +24,144 @@ public class FenetreJeu extends javax.swing.JFrame {
     /**
      * Creates new form FenetreJeu
      */
+        // ---------- Attributs ----------
+    private final boolean demonstration;       // true = secret fixe RBRV
+    private Partie partie;                      // le modèle (change à chaque "Rejouer")
+    private final StringBuilder brouillon = new StringBuilder();   // couleurs en préparation
+    private final LigneGraphique[] lignes = new LigneGraphique[Partie.MAX_ESSAIS];
+    private final PionGraphique[] apercu = new PionGraphique[4];
+    private final JButton[] boutonsCouleur = new JButton[Combinaison.COULEURS.length()];
+
+    // ---------- Constructeurs ----------
     public FenetreJeu() {
-        initComponents();
+        this(false);                            // par défaut : secret aléatoire
+    }
+
+    public FenetreJeu(boolean demonstration) {
+        this.demonstration = demonstration;
+        initComponents();                       // crée les composants dessinés
+        construireComposants();                 // ajoute plateau, couleurs, brouillon
+        nouvellePartie();                       // crée la partie et actualise l'écran
+        pack();                                 // ajuste la taille de la fenêtre
+        setLocationRelativeTo(null);            // centre la fenêtre à l'écran
+    }
+
+    // ---------- Construction des composants (une seule fois) ----------
+    private void construireComposants() {
+        // Plateau : 1 rangée d'en-têtes + 10 lignes
+        zonePlateau.setLayout(new GridLayout(lignes.length + 1, 1, 0, 3));
+        JPanel entete = new JPanel(new GridLayout(1, 7, 4, 0));
+        String[] titres = {"Essai", "P1", "P2", "P3", "P4", "BP", "MP"};
+        for (int i = 0; i < titres.length; i++) {
+            entete.add(new JLabel(titres[i], SwingConstants.CENTER));
+        }
+        zonePlateau.add(entete);
+        for (int i = 0; i < lignes.length; i++) {
+            lignes[i] = new LigneGraphique(i + 1);
+            zonePlateau.add(lignes[i]);
+        }
+
+        // Brouillon : 4 cases
+        zoneBrouillon.setLayout(new GridLayout(1, 4, 3, 0));
+        for (int i = 0; i < apercu.length; i++) {
+            apercu[i] = new PionGraphique();
+            zoneBrouillon.add(apercu[i]);
+        }
+
+        // 6 boutons de couleur sur 2 rangées de 3
+        zoneCouleurs.setLayout(new GridLayout(2, 3, 3, 3));
+        for (int i = 0; i < boutonsCouleur.length; i++) {
+            final String code = String.valueOf(Combinaison.COULEURS.charAt(i));
+            JButton bouton = new JButton(code);
+            bouton.setBackground(PionGraphique.fond(code));
+            bouton.setForeground(PionGraphique.encre(code));
+            bouton.setOpaque(true);
+            bouton.addActionListener(e -> ajouter(code));   // clic → ajouter cette couleur
+            boutonsCouleur[i] = bouton;
+            zoneCouleurs.add(bouton);
+        }
+
+        // Boutons de commande (Retirer est déjà branché par le Design)
+        btnValider.addActionListener(e -> valider());
+        btnRejouer.addActionListener(e -> nouvellePartie());
+    }
+
+    // ---------- Relire le modèle et mettre l'écran à jour ----------
+    private void actualiser() {
+        int n = partie.getNombreEssais();
+        boolean fini = partie.estTerminee();
+
+        // Les 10 lignes : essais joués puis lignes libres
+        for (int i = 0; i < lignes.length; i++) {
+            if (i < n) {
+                lignes[i].afficher(partie.getEssai(i));
+            } else {
+                lignes[i].afficher(null);
+            }
+        }
+
+        // Les 4 cases du brouillon
+        for (int i = 0; i < apercu.length; i++) {
+            if (i < brouillon.length()) {
+                apercu[i].afficher(brouillon.substring(i, i + 1));
+            } else {
+                apercu[i].afficher("");
+            }
+        }
+
+        // Activer / désactiver les commandes selon la situation
+        for (int i = 0; i < boutonsCouleur.length; i++) {
+            boutonsCouleur[i].setEnabled(!fini && brouillon.length() < 4);
+        }
+        btnRetirer.setEnabled(!fini && brouillon.length() > 0);
+        btnValider.setEnabled(!fini && brouillon.length() == 4);
+        btnRejouer.setEnabled(fini);
+
+        // Textes d'état
+        lblSecret.setText("Secret : " + partie.getSecretRevele());
+        if (!fini) {
+            lblEtat.setText("Essai " + (n + 1) + " sur " + Partie.MAX_ESSAIS);
+        } else if (partie.getEtat().equals("gagnee")) {
+            lblEtat.setText("Victoire en " + n + " essai(s)");
+        } else {
+            lblEtat.setText("Perdu en " + n + " essais");
+        }
+    }
+
+    // ---------- Actions du joueur ----------
+    private void ajouter(String code) {
+        if (partie.estTerminee() || brouillon.length() >= 4) {
+            return;
+        }
+        brouillon.append(code);
+        actualiser();
+    }
+
+    private void retirer() {
+        if (partie.estTerminee() || brouillon.length() == 0) {
+            return;
+        }
+        brouillon.deleteCharAt(brouillon.length() - 1);
+        actualiser();
+    }
+
+    private void valider() {
+        if (partie.proposer(brouillon.toString())) {
+            brouillon.setLength(0);             // proposition acceptée : on vide le brouillon
+        }
+        actualiser();
+    }
+
+    private void nouvellePartie() {
+        Combinaison secret;
+        if (demonstration) {
+            secret = new Combinaison("RBRV");
+        } else {
+            secret = Combinaison.tirer(new Random());
+        }
+        partie = new Partie(secret);
+        brouillon.setLength(0);
+        actualiser();
     }
 
     /**
@@ -159,7 +304,7 @@ public class FenetreJeu extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnRetirerActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRetirerActionPerformed
-        // TODO add your handling code here:
+        retirer();
     }//GEN-LAST:event_btnRetirerActionPerformed
 
     /**
